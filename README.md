@@ -20,56 +20,6 @@ A modern web application built with Hono framework that provides Google OAuth au
 - **Language**: TypeScript
 - **Runtime**: Node.js
 
-## Prerequisites
-
-- Node.js (v18 or higher)
-- npm or pnpm
-- Google OAuth 2.0 credentials
-
-## Setup
-
-### 1. Clone and Install Dependencies
-
-```bash
-git clone <repository-url>
-cd hono-google-auth
-pnpm install
-```
-
-### 2. Environment Variables
-
-Create a `.env` file in the root directory:
-
-```env
-# Google OAuth Configuration
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:3000/auth/google
-
-# JWT Configuration
-JWT_SECRET=your_jwt_secret_key
-
-# Database Configuration
-DB_FILE_NAME=./database.db
-
-# Server Configuration
-PORT=3000
-```
-
-### 3. Database Setup
-
-```bash
-pnpm run db-push
-```
-
-### 4. Start Development Server
-
-```bash
-pnpm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
 ## API Endpoints
 
 ### Authentication Routes
@@ -171,17 +121,74 @@ Health check endpoint.
 - `token` (TEXT)
 - `expiresAt` (INTEGER)
 
+## System Architecture
+
+```mermaid
+graph TB
+    A[Client Application] --> B[Hono Server]
+    B --> C[Google OAuth]
+    B --> D[SQLite Database]
+    B --> E[JWT Token Manager]
+
+    subgraph "Authentication Flow"
+        C --> F[User Profile]
+        F --> D
+        D --> E
+        E --> B
+        B --> A
+    end
+
+    subgraph "Database Schema"
+        D --> G[Users Table]
+        D --> H[Refresh Tokens Table]
+    end
+```
+
 ## Authentication Flow
 
-1. User initiates authentication by visiting `/auth/google`
-2. User is redirected to Google OAuth consent screen
-3. After approval, Google redirects back with authorization code
-4. Server exchanges code for user information
-5. Server creates/updates user in database
-6. Server generates JWT access and refresh tokens
-7. Tokens are returned to client
-8. Client uses access token for authenticated requests
-9. Client can refresh tokens using `/auth/refresh` endpoint
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Client
+    participant S as Hono Server
+    participant G as Google OAuth
+    participant DB as Database
+
+    U->>C: Click Login
+    C->>S: GET /auth/google
+    S->>G: Redirect to Google
+    G->>U: Show consent screen
+    U->>G: Grant permission
+    G->>S: Redirect with code
+    S->>G: Exchange code for user info
+    G->>S: Return user profile
+    S->>DB: Create/update user
+    S->>DB: Store refresh token
+    S->>S: Generate JWT tokens
+    S->>C: Return access & refresh tokens
+    C->>C: Store tokens
+```
+
+## Token Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Authentication
+    Authentication --> AccessToken: Login
+    Authentication --> RefreshToken: Generate both
+
+    AccessToken --> ProtectedRoute: Bearer token
+    ProtectedRoute --> AccessToken: Valid request
+    AccessToken --> Expired: 15 min timeout
+    Expired --> RefreshToken: Use refresh token
+
+    RefreshToken --> NewAccessToken: POST /auth/refresh
+    NewAccessToken --> ProtectedRoute: Continue access
+    RefreshToken --> Expired: 30 days timeout
+
+    Expired --> [*]: Re-authenticate
+    ProtectedRoute --> [*]: Logout
+```
 
 ## Token Management
 
