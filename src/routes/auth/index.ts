@@ -89,4 +89,16 @@ authRouter.post('/refresh', async (c) => {
 	}
 })
 
+authRouter.post('/logout', async (c) => {
+	const { refreshToken } = await c.req.json()
+
+	if (!refreshToken) {
+		return c.json({ success: false, error: 'Refresh token is required' }, 400)
+	}
+
+	await db.delete(refreshTokensTable).where(eq(refreshTokensTable.token, refreshToken))
+
+	return c.json({ success: true, message: 'Logged out successfully' })
+})
+
 export default authRouter

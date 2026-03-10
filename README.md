@@ -62,6 +62,27 @@ Refreshes access token using refresh token.
 }
 ```
 
+#### `POST /auth/logout`
+
+Logs out user by invalidating refresh token.
+
+**Request:**
+
+```json
+{
+	"refreshToken": "jwt_refresh_token"
+}
+```
+
+**Response:**
+
+```json
+{
+	"success": true,
+	"message": "Logged out successfully"
+}
+```
+
 ### User Routes
 
 #### `GET /user/profile`
@@ -103,23 +124,6 @@ Health check endpoint.
 	"message": "Hello Hono!"
 }
 ```
-
-## Database Schema
-
-### Users Table
-
-- `id` (INTEGER, PRIMARY KEY)
-- `googleId` (TEXT, UNIQUE)
-- `name` (TEXT)
-- `email` (TEXT, UNIQUE)
-- `avatar` (TEXT)
-
-### Refresh Tokens Table
-
-- `id` (INTEGER, PRIMARY KEY)
-- `userId` (INTEGER)
-- `token` (TEXT)
-- `expiresAt` (INTEGER)
 
 ## System Architecture
 
@@ -167,6 +171,14 @@ sequenceDiagram
     S->>S: Generate JWT tokens
     S->>C: Return access & refresh tokens
     C->>C: Store tokens
+
+    Note over C,DB: User can now access protected routes
+
+    U->>C: Click Logout
+    C->>S: POST /auth/logout with refresh token
+    S->>DB: Delete refresh token
+    S->>C: Logout success response
+    C->>C: Clear stored tokens
 ```
 
 ## Token Lifecycle
@@ -184,8 +196,10 @@ stateDiagram-v2
 
     RefreshToken --> NewAccessToken: POST /auth/refresh
     NewAccessToken --> ProtectedRoute: Continue access
+    RefreshToken --> Logout: POST /auth/logout
     RefreshToken --> Expired: 30 days timeout
 
+    Logout --> [*]: Tokens invalidated
     Expired --> [*]: Re-authenticate
     ProtectedRoute --> [*]: Logout
 ```
@@ -196,29 +210,3 @@ stateDiagram-v2
 - **Refresh Token**: Valid for 30 days
 - Access tokens are required for protected routes
 - Refresh tokens can generate new access tokens
-
-## Scripts
-
-- `pnpm run dev` - Start development server with hot reload
-- `pnpm run build` - Build TypeScript to JavaScript
-- `pnpm run start` - Start production server
-- `pnpm run db-push` - Push database schema changes
-
-## Security Considerations
-
-- JWT secrets should be stored securely in environment variables
-- Google OAuth credentials should never be committed to version control
-- Refresh tokens are stored in database for revocation capability
-- All sensitive routes require valid access tokens
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## License
-
-This project is licensed under the MIT License.
